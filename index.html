@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<!-- KPC 球敘報名 入口頁（GitHub Pages） -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPC 球敘報名</title>
+<!-- 手機主畫面：圖示與名稱 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KPC 球敘">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#17494a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<script>
+/* 報名系統網址（Cloudflare），嵌在這一頁裡打開 */
+const EXEC_URL = 'https://kpc-signup.kpc-pickleball.workers.dev/';
+
+/* 主畫面 App 的裝置碼保存在這一頁（iPhone 關掉 App 也不會消失），系統用它記住這支手機的 LINE 登入 */
+/* 裝置碼同時存在 localStorage 和 cookie（一年），任一個還在就沿用 */
+const ck = () => (document.cookie.match(/(?:^|;\s*)kpc_dev=([0-9a-f]{32})/) || [])[1] || null;
+let dev = null;
+try { dev = localStorage.getItem('kpc_dev'); } catch (_) {}
+if (!/^[0-9a-f]{32}$/.test(dev || '')) dev = ck();
+if (!/^[0-9a-f]{32}$/.test(dev || '')) dev = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+try { localStorage.setItem('kpc_dev', dev); } catch (_) {}
+document.cookie = 'kpc_dev=' + dev + ';max-age=31536000;path=/;SameSite=Lax;Secure';
+const fromHome = window.navigator.standalone === true
+  || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)
+  || /[?&]app=1\b/.test(location.search);
+/* 報名系統嵌在這一頁裡打開：網址維持 github.io */
+const qs = new URLSearchParams(location.search), sid = (qs.get('s') || '').replace(/[^\w-]/g, '');
+/* LINE 登入完成後會回到這一頁（帶 code、state），交給報名系統完成登入 */
+const lineBack = qs.has('state') && (qs.has('code') || qs.has('error'));
+const embed = (fromHome || qs.has('go') || sid || lineBack);
+if (embed) {
+  document.documentElement.classList.add('embed');
+  let src = EXEC_URL + '?app=1&dev=' + dev + (fromHome ? '&home=1' : '') + (sid ? '&s=' + sid : '');
+  if (lineBack) {
+    ['code', 'state', 'error'].forEach(k => { if (qs.get(k)) src += '&' + k + '=' + encodeURIComponent(qs.get(k)); });
+    try { history.replaceState(null, '', location.pathname + '?go=1'); } catch (_) {}   /* 網址列不留登入碼 */
+  }
+  addEventListener('DOMContentLoaded', () => {
+    document.body.insertAdjacentHTML('afterbegin', '<div id="ld" role="status"><img src="logo.png" alt=""><i></i><span>載入中…</span><small id="ldh"></small></div>');
+    setTimeout(() => { const h = document.getElementById('ldh'); if (h) h.textContent = '載入比較久，請檢查網路連線'; }, 5000);
+    const f = document.createElement('iframe');
+    f.addEventListener('load', () => { f.classList.add('on'); setTimeout(() => { const l = document.getElementById('ld'); if (l) l.remove(); }, 300); });
+    f.src = src; f.title = 'KPC 球敘報名'; f.allow = 'clipboard-write; web-share';   /* web-share：讓嵌在裡面的報名系統可以打開手機的分享選單 */
+    document.body.appendChild(f);
+  });
+}
+/* 報名系統告訴我們有幾則未讀通知 → 顯示在主畫面 App 圖示右上角（iPhone iOS 16.4 以上、已加入主畫面才有） */
+let lastBadge = 0;
+addEventListener('message', e => {
+  if (e.origin !== new URL(EXEC_URL).origin) return;
+  const n = e.data && typeof e.data.kpcBadge === 'number' ? e.data.kpcBadge : null; if (n === null) return;
+  lastBadge = n;
+  try { if ('setAppBadge' in navigator) { n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (_) {}
+});
+/* iPhone 規定：要先「允許通知」，App 圖示上的紅色數字才會出現 → 主畫面 App 第一次打開時，跳一個小按鈕請使用者按一下允許 */
+if (fromHome && embed && 'Notification' in window && 'setAppBadge' in navigator && Notification.permission === 'default') {
+  let skip = false; try { skip = localStorage.getItem('kpc_nask') === '1'; } catch (_) {}
+  if (!skip) addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="nask" role="dialog" aria-label="開啟通知"><span>🔔 開啟通知，App 圖示才會顯示未讀數字</span><button type="button" id="nyes">開啟</button><button type="button" id="nno" aria-label="不要">✕</button></div>');
+    const box = document.getElementById('nask'), done = () => { box.remove(); try { localStorage.setItem('kpc_nask', '1'); } catch (_) {} };
+    document.getElementById('nyes').onclick = () => { Notification.requestPermission().then(p => { if (p === 'granted' && lastBadge > 0) try { navigator.setAppBadge(lastBadge); } catch (_) {} done(); }, done); };   /* 允許後馬上補上目前的未讀數字 */
+    document.getElementById('nno').onclick = done;
+  }, 2500));
+}
+</script>
+<style>
+:root{--g:#17494a;--g2:#21706f;--gold:#c99a2e;--bg:#f3f6fa;--ink:#0f1e33;--mute:#55637a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 20px 48px}
+.logo{display:block;width:min(300px,86%);height:auto;margin:0 auto 20px;padding:20px 24px;border-radius:24px;background:#fff;box-shadow:0 4px 18px rgba(23,73,74,.15)}
+h1{font-size:28px;text-align:center;margin:12px 0 2px;color:var(--g)}
+.sub{text-align:center;color:var(--mute);margin:0 0 22px}
+.go{display:block;text-align:center;background:var(--g);color:#fff;text-decoration:none;font-weight:700;font-size:19px;padding:15px;border-radius:14px}
+.go:active{transform:scale(.98)}
+.card{background:#fff;border-radius:16px;padding:18px 18px 6px;margin-top:22px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.card h2{font-size:19px;margin:0 0 10px;color:var(--g)}
+ol{margin:0;padding-left:1.4em}li{margin-bottom:10px}
+b.k{color:var(--g2)}
+.warn{background:#fff6e0;border:1.5px solid var(--gold);border-radius:14px;padding:14px 16px;margin-top:18px;font-weight:600}
+[hidden]{display:none!important}
+html.embed,html.embed body{margin:0;height:100%;overflow:hidden;background:#17494a}html.embed main{display:none}
+#nask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-radius:16px;background:#17494a;color:#fff;font:600 15px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}#nask span{flex:1}#nask button{border:0;border-radius:10px;font:inherit;font-weight:800;cursor:pointer}#nyes{background:#fff;color:#17494a;padding:8px 14px}#nno{background:transparent;color:#fff;padding:8px}
+html.embed iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity .25s}html.embed iframe.on{opacity:1}
+#ld{display:none}html.embed #ld{display:flex;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;font-weight:700;font-size:17px}#ld img{width:200px;height:auto;border-radius:20px;background:#fff;padding:14px 16px}#ld i{display:block;width:34px;height:34px;border:4px solid rgba(255,255,255,.3);border-top-color:#ffcf1f;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#ld small{font-weight:400;opacity:.8;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="logo.png" alt="KPC 匹克熊俱樂部 Kumay Pickleball Club">
+  <h1>KPC 球敘報名</h1>
+  <p class="sub">KPC 匹克熊俱樂部</p>
+
+  <a class="go" id="go" href="?go=1">前往報名系統</a>
+
+  <div class="warn" id="inline" hidden>
+    你現在是在 LINE 裡面開啟，無法加入主畫面。<br>
+    請點右下角「⋯」或右上角選單 →「<b>用預設瀏覽器開啟</b>」，再照下面步驟加入主畫面。
+  </div>
+
+  <div class="card" id="ios">
+    <h2>📱 iPhone 加到主畫面</h2>
+    <ol>
+      <li>用 <b class="k">Safari</b> 打開這一頁</li>
+      <li>點下方的「<b class="k">分享</b>」按鈕（方框加向上箭頭）</li>
+      <li>往下滑，點「<b class="k">加入主畫面</b>」</li>
+      <li>名稱會是「KPC 球敘」，按「<b class="k">新增</b>」</li>
+    </ol>
+  </div>
+
+  <div class="card" id="android">
+    <h2>📱 Android 加到主畫面</h2>
+    <ol>
+      <li>用 <b class="k">Chrome</b> 打開這一頁</li>
+      <li>點右上角「<b class="k">⋮</b>」</li>
+      <li>點「<b class="k">加到主畫面</b>」或「<b class="k">安裝應用程式</b>」</li>
+    </ol>
+  </div>
+
+  <p class="sub" style="margin-top:22px;font-size:14px">之後從主畫面的 KUMAY 圖示打開，就會直接進入報名系統。<br>第一次請用 LINE 登入，登入完成後切回 App 即可。</p>
+</main>
+<script>
+{
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua), isAndroid = /Android/.test(ua);
+  if (/\bLine\//i.test(ua)) document.getElementById('inline').hidden = false;
+  if (isIOS) document.getElementById('android').hidden = true;
+  if (isAndroid) document.getElementById('ios').hidden = true;
+}
+</script>
+</body>
+</html>
