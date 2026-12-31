@@ -48,7 +48,7 @@ if (embed) {
     setTimeout(() => { const h = document.getElementById('ldh'); if (h) h.textContent = '載入比較久，請檢查網路連線'; }, 5000);
     const f = document.createElement('iframe');
     f.addEventListener('load', () => { f.classList.add('on'); setTimeout(() => { const l = document.getElementById('ld'); if (l) l.remove(); }, 300); });
-    f.src = src; f.title = 'KPC 球敘報名'; f.allow = 'clipboard-write; web-share';   /* web-share：讓嵌在裡面的報名系統可以打開手機的分享選單 */
+    f.src = src; f.title = 'KPC 球敘報名'; f.allow = 'clipboard-write; web-share; camera';   /* web-share：手機的分享選單；camera：點名收費掃描報到條碼 */
     document.body.appendChild(f);
   });
 }
